@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""GRUB'ın unicode.pf2 (GNU Unifont) dosyasından 8x16 PSF2 konsol fontu üretir.
-Kullanım: mkfont.py unicode.pf2 blurnt.psf"""
+"""Build an 8x16 PSF2 console font from GRUB's unicode.pf2 (GNU Unifont).
+Usage: mkfont.py unicode.pf2 blurnt.psf"""
 import struct, sys
 
 data = open(sys.argv[1], "rb").read()
@@ -16,7 +16,7 @@ while pos < len(data):
     pos += 8 + size
 
 def glyph(cp):
-    """Karakteri 16 baytlık 8x16 hücreye yerleştirir."""
+    """Place a character in a 16-byte 8x16 cell."""
     off = index[cp]
     w, h, xoff, yoff, _ = struct.unpack(">HHhhh", data[off:off + 10])
     bits = int.from_bytes(data[off + 10:off + 10 + (w * h + 7) // 8], "big")
@@ -28,12 +28,12 @@ def glyph(cp):
                 rows[top + y] |= 0x80 >> (xoff + x)
     return bytes(rows)
 
-# Konsol en fazla 512 karakter tutar: ASCII, Latin-1, Türkçe, çizgi/blok, simgeler
+# The console holds at most 512 glyphs: ASCII, Latin-1, Turkish, box/block, symbols
 wanted = [*range(0x20, 0x7F), *range(0xA0, 0x100), *map(ord, "ĞğİıŞşŒœ•…✓✔●○►▶"),
           *range(0x2500, 0x25A0)]
 chars = [c for c in dict.fromkeys(wanted) if c in index][:511]
 chars = chars + [0xFFFD] if 0xFFFD in index else chars
-# VGA konsolu boş hücreleri 32. konumla çizer: ASCII kendi kod konumunda kalmalı
+# The VGA console draws blank cells with slot 32, so ASCII must keep its own slots
 ascii_chars = [c for c in chars if 0x20 <= c < 0x7F]
 others = [c for c in chars if c not in ascii_chars]
 chars = others[:32] + ascii_chars + others[32:]
@@ -43,4 +43,4 @@ while len(glyphs) < 512:
     glyphs.append(bytes(16)); table += b"\xff"
 header = struct.pack("<8I", 0x864AB572, 0, 32, 1, len(glyphs), 16, 16, 8)
 open(sys.argv[2], "wb").write(header + b"".join(glyphs) + table)
-print(f"{len(chars)} karakter yazıldı")
+print(f"{len(chars)} glyphs written")

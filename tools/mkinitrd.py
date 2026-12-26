@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Root yetkisi (ve fakeroot) gerektirmeden initramfs paketler.
-Kullanım: mkinitrd.py <rootfs> <initrd.img>"""
+"""Pack an initramfs without root or fakeroot.
+Usage: mkinitrd.py <rootfs> <initrd.img>"""
 import gzip, os, stat, sys
 
 root, out = sys.argv[1], sys.argv[2]

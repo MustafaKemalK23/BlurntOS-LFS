@@ -7,7 +7,7 @@ export TERM=linux
 alias ll='ls -lah'
 alias l='ls -lh'
 
-# Açılışta ilk kabukta sistem bilgisini göster
+# Show system information in the first shell after boot
 if [ ! -e /tmp/.fastfetch_shown ]; then
     : > /tmp/.fastfetch_shown
     clear

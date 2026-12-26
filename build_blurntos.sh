@@ -3,7 +3,7 @@ set -e
 
 # ==============================================================================
 #  BlurntOS LFS 1.0 - Automated ISO Builder
-#  Sıfırdan derlenen çekirdek + BusyBox
+#  Kernel and BusyBox built from source
 # ==============================================================================
 
 RED='\033[0;31m'
@@ -28,7 +28,7 @@ OUT_ISO="${WORKDIR}/BlurntOS-LFS-1.0-x86_64.iso"
 KERNEL_VER="6.6.80"
 BUSYBOX_VER="1.36.1"
 NPROC=$(nproc)
-# Çekirdek sürüm dizesine derleyen kişinin adı ve bilgisayarı yazılmasın
+# Keep the builder's user and host name out of the kernel version string
 export KBUILD_BUILD_USER=blurnt KBUILD_BUILD_HOST=BlurntOS
 export TAR_OPTIONS=--no-same-owner
 
@@ -85,12 +85,12 @@ echo -e "\n${YELLOW}=== STEP 3: Configuring BlurntOS LFS Root Filesystem ===${NC
 cd "${ROOTFS}"
 mkdir -p dev proc sys etc root home/blurnt tmp run var/log var/run mnt
 
-# BlurntOS kimliği, init, blnt paket yöneticisi ve fastfetch ayarları
+# BlurntOS identity, init, the blnt package manager and fastfetch settings
 cp -a "${WORKDIR}/overlay/." "${ROOTFS}/"
 chmod +x init bin/blnt
 
-# fastfetch ve ihtiyaç duyduğu kütüphaneler derleme makinesinden alınır
-FASTFETCH="$(command -v fastfetch)" || { echo -e "${RED}[!] Önce fastfetch kurun.${NC}"; exit 1; }
+# fastfetch and the libraries it needs are copied from the build machine
+FASTFETCH="$(command -v fastfetch)" || { echo -e "${RED}[!] Install fastfetch first.${NC}"; exit 1; }
 install -Dm755 "$(readlink -f "$FASTFETCH")" usr/bin/fastfetch
 for lib in $(ldd "$FASTFETCH" | grep -o '/[^ )]*'); do
     install -Dm755 "$(readlink -f "$lib")" "${ROOTFS}${lib}"
@@ -129,7 +129,7 @@ scripts/config --enable CONFIG_VIRTIO_NET
 scripts/config --enable CONFIG_EXT4_FS
 scripts/config --enable CONFIG_VFAT_FS
 
-# Ekran çıktısı (bunlar olmadan UEFI'de çekirdek açılınca ekran siyah kalır)
+# Display output (without these the screen stays black after boot on UEFI)
 for opt in FB FB_EFI FB_VESA SYSFB_SIMPLEFB DRM_SIMPLEDRM DRM_BOCHS DRM_VIRTIO_GPU DRM_FBDEV_EMULATION FRAMEBUFFER_CONSOLE; do
     scripts/config --enable "CONFIG_${opt}"
 done
