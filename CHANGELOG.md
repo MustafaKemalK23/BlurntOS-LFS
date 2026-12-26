@@ -2,9 +2,9 @@
 
 ## 1.0
 
-- First release under the BlurntOS LFS name (formerly FerronOS)
+- First release of BlurntOS LFS
 - fastfetch with the BlurntOS logo, shown at boot
-- `blnt` package manager (formerly `frn`)
+- `blnt` package manager
 - Boots on both UEFI and legacy BIOS
 - Fixed the black screen after boot on UEFI
 - The initramfs is packed without root or fakeroot
