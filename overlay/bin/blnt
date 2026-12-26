@@ -1,0 +1,248 @@
+#!/bin/sh
+# ==============================================================================
+#  BlurntOS LFS Package Manager (blnt) v1.0
+#  Official Lightweight Package Management Tool for BlurntOS LFS
+# ==============================================================================
+
+set -e
+
+DB_DIR="/var/lib/blnt/db"
+TMP_DIR="/tmp/blnt_$$"
+
+mkdir -p "$DB_DIR" 2>/dev/null || true
+
+show_help() {
+    cat << "HELP_EOF"
+BlurntOS LFS Package Manager (blnt) v1.0
+
+Usage: blnt <command> [arguments]
+
+Commands:
+  install <package.blnt>   Install a .blnt package file
+  remove  <package_name>  Remove an installed package
+  list                    List all installed packages
+  info    <package_name>  Show information about a package
+  build   <directory>     Build a .blnt package from a source directory
+  help                    Show this help message
+
+HELP_EOF
+}
+
+cmd_list() {
+    echo "INSTALLED PACKAGES (BlurntOS LFS):"
+    printf "%-18s %-10s %s\n" "PACKAGE" "VERSION" "DESCRIPTION"
+    echo "----------------------------------------------------------------"
+    count=0
+    for meta in "$DB_DIR"/*.meta; do
+        [ -f "$meta" ] || continue
+        # Read variables safely
+        name=""
+        ver=""
+        desc=""
+        . "$meta"
+        printf "%-18s %-10s %s\n" "$NAME" "$VERSION" "$DESC"
+        count=$((count + 1))
+    done
+    if [ "$count" -eq 0 ]; then
+        echo "(No packages currently installed)"
+    else
+        echo "----------------------------------------------------------------"
+        echo "Total: $count package(s)"
+    fi
+}
+
+cmd_info() {
+    pkg="$1"
+    if [ -z "$pkg" ]; then
+        echo "Error: Package name required. Usage: blnt info <package_name>"
+        exit 1
+    fi
+    meta="$DB_DIR/${pkg}.meta"
+    files="$DB_DIR/${pkg}.files"
+    if [ ! -f "$meta" ]; then
+        echo "Error: Package '$pkg' is not installed."
+        exit 1
+    fi
+    . "$meta"
+    file_count=0
+    [ -f "$files" ] && file_count=$(wc -l < "$files")
+    echo "Package:     $NAME"
+    echo "Version:     $VERSION"
+    echo "Description: $DESC"
+    echo "Author:      $AUTHOR"
+    echo "Files:       $file_count installed file(s)"
+}
+
+cmd_install() {
+    pkg_file="$1"
+    if [ -z "$pkg_file" ]; then
+        echo "Error: Package file required. Usage: blnt install <file.blnt>"
+        exit 1
+    fi
+    if [ ! -f "$pkg_file" ]; then
+        echo "Error: File '$pkg_file' not found."
+        exit 1
+    fi
+
+    # Create temporary extraction directory
+    rm -rf "$TMP_DIR"
+    mkdir -p "$TMP_DIR"
+    tar -xzf "$pkg_file" -C "$TMP_DIR"
+
+    if [ ! -f "$TMP_DIR/meta" ]; then
+        echo "Error: Invalid .blnt package (missing 'meta' file)."
+        rm -rf "$TMP_DIR"
+        exit 1
+    fi
+
+    # Read meta
+    NAME=""
+    VERSION=""
+    DESC=""
+    AUTHOR=""
+    . "$TMP_DIR/meta"
+
+    if [ -z "$NAME" ] || [ -z "$VERSION" ]; then
+        echo "Error: Package 'meta' must define NAME and VERSION."
+        rm -rf "$TMP_DIR"
+        exit 1
+    fi
+
+    echo "Installing $NAME v$VERSION..."
+
+    # Pre-install script if any
+    if [ -f "$TMP_DIR/preinst.sh" ]; then
+        echo "Running pre-installation tasks..."
+        sh "$TMP_DIR/preinst.sh"
+    fi
+
+    # Track and copy files
+    if [ -d "$TMP_DIR/files" ]; then
+        # Record file list
+        (cd "$TMP_DIR/files" && find . -type f -o -type l) | sed 's/^\.//' > "$DB_DIR/${NAME}.files"
+        # Copy to root
+        cp -a "$TMP_DIR/files/." /
+    else
+        touch "$DB_DIR/${NAME}.files"
+    fi
+
+    # Save meta
+    cp "$TMP_DIR/meta" "$DB_DIR/${NAME}.meta"
+
+    # Post-install script if any
+    if [ -f "$TMP_DIR/postinst.sh" ]; then
+        echo "Running post-installation tasks..."
+        sh "$TMP_DIR/postinst.sh"
+        cp "$TMP_DIR/postinst.sh" "$DB_DIR/${NAME}.postinst"
+    fi
+
+    if [ -f "$TMP_DIR/prerm.sh" ]; then
+        cp "$TMP_DIR/prerm.sh" "$DB_DIR/${NAME}.prerm"
+    fi
+
+    rm -rf "$TMP_DIR"
+    echo "[✔] $NAME v$VERSION successfully installed!"
+}
+
+cmd_remove() {
+    pkg="$1"
+    if [ -z "$pkg" ]; then
+        echo "Error: Package name required. Usage: blnt remove <package_name>"
+        exit 1
+    fi
+    meta="$DB_DIR/${pkg}.meta"
+    files="$DB_DIR/${pkg}.files"
+    if [ ! -f "$meta" ]; then
+        echo "Error: Package '$pkg' is not installed."
+        exit 1
+    fi
+
+    . "$meta"
+    echo "Removing $NAME v$VERSION..."
+
+    # Pre-remove script if any
+    if [ -f "$DB_DIR/${pkg}.prerm" ]; then
+        echo "Running pre-removal tasks..."
+        sh "$DB_DIR/${pkg}.prerm" || true
+    fi
+
+    # Delete tracked files
+    if [ -f "$files" ]; then
+        while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            target="/$f"
+            target=$(echo "$target" | sed 's#//#/#g')
+            if [ -f "$target" ] || [ -L "$target" ]; then
+                rm -f "$target"
+            fi
+        done < "$files"
+    fi
+
+    # Clean database entries
+    rm -f "$DB_DIR/${pkg}.meta" "$DB_DIR/${pkg}.files" "$DB_DIR/${pkg}.postinst" "$DB_DIR/${pkg}.prerm"
+    echo "[✔] $NAME successfully removed!"
+}
+
+cmd_build() {
+    src_dir="$1"
+    if [ -z "$src_dir" ]; then
+        echo "Error: Directory required. Usage: blnt build <directory>"
+        exit 1
+    fi
+    if [ ! -d "$src_dir" ]; then
+        echo "Error: Directory '$src_dir' not found."
+        exit 1
+    fi
+    if [ ! -f "$src_dir/meta" ]; then
+        echo "Error: Missing '$src_dir/meta' file."
+        exit 1
+    fi
+    if [ ! -d "$src_dir/files" ]; then
+        echo "Error: Missing '$src_dir/files' directory."
+        exit 1
+    fi
+
+    NAME=""
+    VERSION=""
+    . "$src_dir/meta"
+    if [ -z "$NAME" ] || [ -z "$VERSION" ]; then
+        echo "Error: meta file must define NAME and VERSION."
+        exit 1
+    fi
+
+    out_file="${NAME}-${VERSION}.blnt"
+    (cd "$src_dir" && tar -czf "$out_file" meta files $(ls postinst.sh prerm.sh preinst.sh 2>/dev/null || true))
+    mv "$src_dir/$out_file" .
+    echo "[✔] Package created: $out_file"
+}
+
+# Main routing
+case "$1" in
+    install)
+        shift
+        cmd_install "$@"
+        ;;
+    remove)
+        shift
+        cmd_remove "$@"
+        ;;
+    list)
+        cmd_list
+        ;;
+    info)
+        shift
+        cmd_info "$@"
+        ;;
+    build)
+        shift
+        cmd_build "$@"
+        ;;
+    help|--help|-h|"")
+        show_help
+        ;;
+    *)
+        echo "Unknown command: $1"
+        echo "Run 'blnt help' for usage."
+        exit 1
+        ;;
+esac

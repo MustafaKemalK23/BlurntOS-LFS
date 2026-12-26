@@ -1,0 +1,6 @@
+src/
+rootfs/
+iso/
+*.iso
+*.img
+__pycache__/

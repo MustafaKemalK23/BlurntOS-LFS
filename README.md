@@ -1,57 +1,72 @@
-# FerronOS 1.0
+<div align="center">
 
-**FerronOS 1.0** is a 100% independent, minimalist x86_64 Linux operating system built from scratch—containing zero traces, repositories, or package managers from any other Linux distribution (such as Debian, Ubuntu, or Arch).
+# BlurntOS LFS 1.0
 
----
+**Sıfırdan derlenen Linux çekirdeği ve BusyBox üzerine kurulu, tamamen RAM'de çalışan küçük bir Linux sistemi.**
 
-## ✨ Features
+![sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.0-yellow)
+![mimari](https://img.shields.io/badge/mimari-x86__64-blue)
+![çekirdek](https://img.shields.io/badge/Linux-6.6.80%20LTS-informational)
+![boyut](https://img.shields.io/badge/ISO-~36%20MB-success)
 
-- **100% Independent Kernel & Userspace:** Built directly on the official LTS Linux Kernel (`6.6.80-FerronOS`) and a static userspace with no external shared library dependencies.
-- **Custom Package Manager (`frn`):** A lightweight, fast, and independent package management system built specifically for FerronOS.
-- **Hybrid Boot (UEFI + Legacy BIOS):** Bootable ISO supporting both modern UEFI systems and legacy BIOS/CSM hardware.
-- **Live RAM Execution:** The ~33 MB image runs entirely in memory (`initramfs`), booting in under a second without touching your host disk.
-- **Custom Identity:** Features a custom `FerronOS 1.0` GRUB bootloader menu, ASCII welcome banner, and standard `root@FerronOS:~#` shell experience.
+![BlurntOS LFS açılış ekranı](assets/fastfetch.png)
 
----
+</div>
 
-## 📦 `frn` Package Manager
+## Özellikler
 
-FerronOS includes its own `.frn` package format and `frn` CLI utility:
+| | |
+|---|---|
+| **Çekirdek** | Linux 6.6.80 LTS |
+| **Kullanıcı alanı** | Statik BusyBox 1.36.1 |
+| **Paket yöneticisi** | `blnt` (`.blnt` paketleri) |
+| **Sistem bilgisi** | BlurntOS logolu `fastfetch`, açılışta otomatik çalışır |
+| **Çalışma şekli** | initramfs, diske dokunmaz |
+| **Açılış** | GRUB, UEFI ve eski BIOS (Secure Boot kapalı) |
 
-```bash
-frn list                  # List all installed packages
-frn info <package_name>   # Show detailed package information
-frn install <file.frn>    # Install a .frn package
-frn remove <package_name> # Remove an installed package and its files
-frn build <directory>     # Build a new .frn package from a directory
-```
+`fastfetch` ve ihtiyaç duyduğu glibc kütüphaneleri ISO'yu derleyen makineden alınır.
 
-The first official package, **`ferronfetch`**, comes pre-installed (run `ferronfetch` to display system information).
+## İndir ve çalıştır
 
----
-
-## 🚀 Running & Testing
-
-### Virtual Machine (VirtualBox / VMware / QEMU)
-1. Create a 64-bit Linux (`Other Linux (64-bit)`) virtual machine (256 MB RAM is more than enough).
-2. Attach `FerronOS-1.0-x86_64.iso` to the optical drive and boot.
-
-### Real Hardware (USB Flash Drive)
-Since the ISO is hybrid-bootable, you can flash it directly to a USB drive using **BalenaEtcher**, **Rufus (DD mode)**, or `dd`:
+ISO dosyası [Releases](../../releases) sayfasındadır. USB belleğe yazmak için:
 
 ```bash
-sudo dd if=FerronOS-1.0-x86_64.iso of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=BlurntOS-LFS-1.0-x86_64.iso of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
----
+`/dev/sdX` yerine USB belleğin aygıt adını yaz. **O aygıttaki her şey silinir.**
 
-## 🛠️ Building from Source
-
-To build the ISO from scratch on your own machine:
+## `blnt` paket yöneticisi
 
 ```bash
-chmod +x build_ferronos.sh
-./build_ferronos.sh
+blnt list                   # kurulu paketler
+blnt info <paket>           # paket ayrıntıları
+blnt install <dosya.blnt>   # paket kur
+blnt remove <paket>         # paket kaldır
+blnt build <klasör>         # klasörden paket üret
 ```
 
-> **Note:** The build process runs in an isolated workspace without modifying your host system, and all temporary source/build files are automatically cleaned up upon completion.
+## Kaynaktan derleme
+
+Debian tabanlı bir sistemde:
+
+```bash
+sudo apt install build-essential flex bison bc libelf-dev libssl-dev wget cpio grub-efi-amd64-bin grub-pc-bin xorriso mtools
+```
+
+```bash
+bash build_blurntos.sh
+```
+
+`fastfetch` kurulu ve `PATH` içinde olmalıdır.
+
+## Depo düzeni
+
+```
+build_blurntos.sh   ISO'yu baştan sona üretir
+overlay/            sisteme eklenen dosyalar (init, ayarlar, blnt, logo, yazı tipi)
+tools/              yazı tipi ve initramfs üretici betikler
+assets/             ekran görüntüleri
+```
+
+Konsol yazı tipi [GNU Unifont](https://unifoundry.com/unifont/) glyph'lerinden üretilmiştir.

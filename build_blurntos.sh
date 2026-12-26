@@ -2,8 +2,8 @@
 set -e
 
 # ==============================================================================
-#  FerronOS 1.0 - Automated ISO Builder
-#  100% Independent, Pure Linux System (No Debian/Ubuntu/Arch traces)
+#  BlurntOS LFS 1.0 - Automated ISO Builder
+#  Sıfırdan derlenen çekirdek + BusyBox
 # ==============================================================================
 
 RED='\033[0;31m'
@@ -15,28 +15,22 @@ BOLD='\033[1m'
 NC='\033[0m'
 
 echo -e "${CYAN}${BOLD}"
-cat << "EOF"
-  ______                         ____   _____ 
- |  ____|                       / __ \ / ____|
- | |__ ___ _ __ _ __ ___  _ __ | |  | | (___  
- |  __/ _ \ '__| '__/ _ \| '_ \| |  | |\___ \ 
- | | |  __/ |  | | | (_) | | | | |__| |____) |
- |_|  \___|_|  |_|  \___/|_| |_|\____/|_____/ 
- ============================================
- FerronOS 1.0 - Independent Linux Distribution
- ============================================
-EOF
+cat "$(dirname "$0")/overlay/etc/fastfetch/blurntos.txt" | sed 's/\$1//g'
+echo "  BlurntOS LFS 1.0"
 echo -e "${NC}"
 
 WORKDIR="$(cd "$(dirname "$0")" && pwd)"
 SRC_DIR="${WORKDIR}/src"
 ROOTFS="${WORKDIR}/rootfs"
 ISO_DIR="${WORKDIR}/iso"
-OUT_ISO="${WORKDIR}/FerronOS-1.0-x86_64.iso"
+OUT_ISO="${WORKDIR}/BlurntOS-LFS-1.0-x86_64.iso"
 
 KERNEL_VER="6.6.80"
 BUSYBOX_VER="1.36.1"
 NPROC=$(nproc)
+# Çekirdek sürüm dizesine derleyen kişinin adı ve bilgisayarı yazılmasın
+export KBUILD_BUILD_USER=blurnt KBUILD_BUILD_HOST=BlurntOS
+export TAR_OPTIONS=--no-same-owner
 
 echo -e "${BLUE}[*] CPU Cores: ${NPROC}${NC}"
 echo -e "${BLUE}[*] Working Directory: ${WORKDIR}${NC}"
@@ -63,7 +57,7 @@ fi
 # ------------------------------------------------------------------------------
 # 2. BUILD BUSYBOX (USERSPACE & UTILITIES)
 # ------------------------------------------------------------------------------
-echo -e "\n${YELLOW}=== STEP 2: Building FerronOS Userspace (BusyBox) ===${NC}"
+echo -e "\n${YELLOW}=== STEP 2: Building BlurntOS LFS Userspace (BusyBox) ===${NC}"
 
 cd "${SRC_DIR}"
 if [ ! -d "busybox-${BUSYBOX_VER}" ]; then
@@ -84,136 +78,30 @@ make -j${NPROC}
 make install CONFIG_PREFIX="${ROOTFS}"
 
 # ------------------------------------------------------------------------------
-# 3. CONFIGURE ROOTFS & FERRONOS IDENTITY
+# 3. CONFIGURE ROOTFS & BLURNTOS IDENTITY
 # ------------------------------------------------------------------------------
-echo -e "\n${YELLOW}=== STEP 3: Configuring FerronOS Root Filesystem ===${NC}"
+echo -e "\n${YELLOW}=== STEP 3: Configuring BlurntOS LFS Root Filesystem ===${NC}"
 
 cd "${ROOTFS}"
-mkdir -p dev proc sys etc root home/ferron tmp run var/log var/run mnt
+mkdir -p dev proc sys etc root home/blurnt tmp run var/log var/run mnt
 
-# /etc/hostname
-echo "FerronOS" > etc/hostname
+# BlurntOS kimliği, init, blnt paket yöneticisi ve fastfetch ayarları
+cp -a "${WORKDIR}/overlay/." "${ROOTFS}/"
+chmod +x init bin/blnt
 
-# /etc/hosts
-cat << "EOF" > etc/hosts
-127.0.0.1   localhost
-127.0.1.1   FerronOS
-::1         localhost ip6-localhost ip6-loopback
-EOF
-
-# /etc/os-release (Distribution identity)
-cat << "EOF" > etc/os-release
-NAME="FerronOS"
-PRETTY_NAME="FerronOS 1.0"
-ID=ferronos
-VERSION="1.0"
-VERSION_ID="1.0"
-HOME_URL="https://ferronos.org"
-SUPPORT_URL="https://ferronos.org/support"
-BUG_REPORT_URL="https://ferronos.org/bugs"
-ANSI_COLOR="1;36"
-EOF
-
-# /etc/issue (Boot welcome banner)
-cat << "EOF" > etc/issue
-
-  ______                         ____   _____ 
- |  ____|                       / __ \ / ____|
- | |__ ___ _ __ _ __ ___  _ __ | |  | | (___  
- |  __/ _ \ '__| '__/ _ \| '_ \| |  | |\___ \ 
- | | |  __/ |  | | | (_) | | | | |__| |____) |
- |_|  \___|_|  |_|  \___/|_| |_|\____/|_____/ 
-
- FerronOS 1.0
-
-EOF
-
-# /etc/passwd & /etc/group & /etc/shadow
-cat << "EOF" > etc/passwd
-root:x:0:0:root:/root:/bin/sh
-ferron:x:1000:1000:Ferron User:/home/ferron:/bin/sh
-nobody:x:65534:65534:nobody:/:/bin/false
-EOF
-
-cat << "EOF" > etc/group
-root:x:0:
-ferron:x:1000:
-wheel:x:10:root,ferron
-users:x:100:
-EOF
-
-cat << "EOF" > etc/shadow
-root:::0:99999:7:::
-ferron:::0:99999:7:::
-nobody:*:19000:0:99999:7:::
-EOF
-chmod 600 etc/shadow
-
-# /etc/profile
-cat << "EOF" > etc/profile
-export PATH=/bin:/sbin:/usr/bin:/usr/sbin
-export PS1='\[\033[01;32m\]\u@FerronOS\[\033[00m\]:\[\033[01;34m\]\w\[\033[00m\]# '
-export TERM=linux
-export USER=root
-export HOME=/root
-
-alias ll='ls -lah'
-alias l='ls -lh'
-EOF
-
-# /init (PID 1 init process)
-cat << "EOF" > init
-#!/bin/sh
-export PATH=/bin:/sbin:/usr/bin:/usr/sbin
-export PS1='\[\033[01;32m\]\u@FerronOS\[\033[00m\]:\[\033[01;34m\]\w\[\033[00m\]# '
-export USER=root
-export HOME=/root
-export TERM=linux
-export ENV=/etc/profile
-
-# Mount virtual filesystems
-mount -t proc none /proc
-mount -t sysfs none /sys
-mount -t devtmpfs none /dev 2>/dev/null || true
-mount -t tmpfs none /tmp
-mount -t tmpfs none /run
-
-# PTY terminal support
-mkdir -p /dev/pts
-mount -t devpts devpts /dev/pts 2>/dev/null || true
-
-# Bring up loopback interface
-ifconfig lo 127.0.0.1 up 2>/dev/null || true
-
-# Set hostname
-hostname FerronOS
-
-clear
-cat /etc/issue
-
-cd /root
-while true; do
-    setsid cttyhack /bin/sh -l 2>/dev/null || /bin/sh -l
+# fastfetch ve ihtiyaç duyduğu kütüphaneler derleme makinesinden alınır
+FASTFETCH="$(command -v fastfetch)" || { echo -e "${RED}[!] Önce fastfetch kurun.${NC}"; exit 1; }
+install -Dm755 "$(readlink -f "$FASTFETCH")" usr/bin/fastfetch
+for lib in $(ldd "$FASTFETCH" | grep -o '/[^ )]*'); do
+    install -Dm755 "$(readlink -f "$lib")" "${ROOTFS}${lib}"
 done
-EOF
 
-chmod +x init
-
-# Create device nodes with fakeroot and pack initramfs
-echo -e "${GREEN}[+] Creating device nodes with fakeroot and packing initramfs...${NC}"
-fakeroot bash -c "
-cd '${ROOTFS}'
-mknod dev/console c 5 1 2>/dev/null || true
-mknod dev/null c 1 3 2>/dev/null || true
-chmod 600 dev/console
-chmod 666 dev/null
-find . -print0 | cpio --null -ov --format=newc | gzip -9 > '${ISO_DIR}/boot/initrd.img'
-"
+python3 "${WORKDIR}/tools/mkinitrd.py" "${ROOTFS}" "${ISO_DIR}/boot/initrd.img"
 
 # ------------------------------------------------------------------------------
 # 4. LINUX KERNEL BUILD
 # ------------------------------------------------------------------------------
-echo -e "\n${YELLOW}=== STEP 4: Building FerronOS Linux Kernel ===${NC}"
+echo -e "\n${YELLOW}=== STEP 4: Building BlurntOS LFS Linux Kernel ===${NC}"
 
 cd "${SRC_DIR}"
 if [ ! -d "linux-${KERNEL_VER}" ]; then
@@ -241,8 +129,13 @@ scripts/config --enable CONFIG_VIRTIO_NET
 scripts/config --enable CONFIG_EXT4_FS
 scripts/config --enable CONFIG_VFAT_FS
 
-# FerronOS branding
-scripts/config --set-str CONFIG_LOCALVERSION "-FerronOS"
+# Ekran çıktısı (bunlar olmadan UEFI'de çekirdek açılınca ekran siyah kalır)
+for opt in FB FB_EFI FB_VESA SYSFB_SIMPLEFB DRM_SIMPLEDRM DRM_BOCHS DRM_VIRTIO_GPU DRM_FBDEV_EMULATION FRAMEBUFFER_CONSOLE; do
+    scripts/config --enable "CONFIG_${opt}"
+done
+
+# BlurntOS LFS branding
+scripts/config --set-str CONFIG_LOCALVERSION "-BlurntOS"
 
 # Disable debug symbols to speed up compilation
 scripts/config --disable CONFIG_DEBUG_INFO
@@ -260,7 +153,7 @@ cp arch/x86/boot/bzImage "${ISO_DIR}/boot/vmlinuz"
 # ------------------------------------------------------------------------------
 # 5. BOOTABLE ISO GENERATION
 # ------------------------------------------------------------------------------
-echo -e "\n${YELLOW}=== STEP 5: Generating FerronOS Bootable ISO ===${NC}"
+echo -e "\n${YELLOW}=== STEP 5: Generating BlurntOS LFS Bootable ISO ===${NC}"
 
 cat << "EOF" > "${ISO_DIR}/boot/grub/grub.cfg"
 set default=0
@@ -276,14 +169,14 @@ if loadfont ${prefix}/fonts/unicode.pf2 ; then
 fi
 
 set menu_color_normal=light-gray/black
-set menu_color_highlight=black/light-cyan
+set menu_color_highlight=black/yellow
 
-menuentry "FerronOS 1.0" {
+menuentry "BlurntOS LFS 1.0" {
     linux /boot/vmlinuz quiet loglevel=3
     initrd /boot/initrd.img
 }
 
-menuentry "FerronOS 1.0 (Verbose Mode)" {
+menuentry "BlurntOS LFS 1.0 (Verbose Mode)" {
     linux /boot/vmlinuz
     initrd /boot/initrd.img
 }
@@ -300,7 +193,7 @@ EOF
 echo -e "${GREEN}[+] Creating ISO image with grub-mkrescue...${NC}"
 grub-mkrescue -o "${OUT_ISO}" "${ISO_DIR}"
 
-echo -e "\n${GREEN}${BOLD}=== SUCCESS! FerronOS ISO Created ===${NC}"
+echo -e "\n${GREEN}${BOLD}=== SUCCESS! BlurntOS LFS ISO Created ===${NC}"
 ls -lh "${OUT_ISO}"
 file "${OUT_ISO}"
 
@@ -314,5 +207,5 @@ rm -rf "${SRC_DIR}"
 rm -rf "${ROOTFS}"
 rm -rf "${ISO_DIR}"
 
-echo -e "${GREEN}${BOLD}[✔] Cleanup complete! Only the FerronOS ISO remains.${NC}"
+echo -e "${GREEN}${BOLD}[✔] Cleanup complete! Only the BlurntOS LFS ISO remains.${NC}"
 echo -e "${CYAN}Location: ${OUT_ISO}${NC}"

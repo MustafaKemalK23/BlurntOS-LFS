@@ -1,0 +1,4 @@
+root:x:0:
+blurnt:x:1000:
+wheel:x:10:root,blurnt
+users:x:100:
