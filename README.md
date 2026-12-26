@@ -19,7 +19,7 @@
 
 </div>
 
-<p align="center"><img src="assets/fastfetch.png" alt="BlurntOS LFS after boot, showing fastfetch" width="800"></p>
+<p align="center"><img src="assets/boot.png" alt="BlurntOS LFS after boot, showing fastfetch" width="800"></p>
 
 ## Features
 
