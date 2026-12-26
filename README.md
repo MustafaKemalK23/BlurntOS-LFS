@@ -10,6 +10,7 @@
 ![Kernel](https://img.shields.io/badge/Linux-6.6.80_LTS-111318?style=flat-square&logo=linux&logoColor=white)
 ![Architecture](https://img.shields.io/badge/arch-x86__64-111318?style=flat-square)
 ![Boot](https://img.shields.io/badge/boot-UEFI_%2B_BIOS-111318?style=flat-square)
+[![License](https://img.shields.io/badge/license-MIT-111318?style=flat-square)](LICENSE)
 
 [**Download**](https://github.com/MustafaKemalK23/BlurntOS-LFS/releases/latest) ·
 [Quick start](#quick-start) ·
@@ -142,3 +143,7 @@ The script downloads the sources, builds everything and writes the ISO to the pr
 [Linux](https://kernel.org) · [BusyBox](https://busybox.net) · [GNU GRUB](https://www.gnu.org/software/grub/) · [fastfetch](https://github.com/fastfetch-cli/fastfetch) · [GNU Unifont](https://unifoundry.com/unifont/) (console font glyphs)
 
 `fastfetch` and the glibc libraries it needs are copied from the build machine; the release ISO was built on a Debian-based system.
+
+## License
+
+The files in this repository are released under the [MIT License](LICENSE). Bundled third-party software keeps its own license, including Linux and BusyBox (GPL-2.0), GRUB (GPL-3.0), glibc (LGPL-2.1) and the GNU Unifont glyphs in the console font.
